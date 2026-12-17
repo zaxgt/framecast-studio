@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Framecast Studio · Give your screenshots a backdrop.</title>
+<style>
+*{box-sizing:border-box}body{--a:#c2b5ff;margin:0;color:#f5f5f7;background:#101114;font:15px/1.5 system-ui,sans-serif}
+main{width:min(1160px,93%);margin:0 auto 32px}header,.row,footer{display:flex;align-items:center;justify-content:space-between;gap:12px}
+header{height:82px;border-bottom:1px solid #ffffff20}header strong{letter-spacing:-1px;font-size:23px}
+em{display:inline-block;width:17px;height:20px;background:var(--a);border-radius:60% 10%;margin:0 12px 0 3px;box-shadow:-5px 0 0 #ffffff60}
+a{color:inherit;text-decoration:none}a:hover{color:var(--a)}h1{font-size:clamp(26px,3.8vw,48px);letter-spacing:-.05em;line-height:1.04;margin:36px 0 27px}
+article{display:grid;grid-template-columns:minmax(0,1fr) 310px;gap:20px;align-items:start}
+section,aside{background:#1b1c21;border:1px solid #ffffff16;border-radius:20px;overflow:hidden}
+section{min-height:470px;display:grid;align-content:center;justify-items:center;padding:24px}
+aside{padding:22px;display:grid;gap:17px}small,footer,header a{color:#acafba;font-size:13px}footer{margin-top:20px}footer span{max-width:85%}
+button,input,textarea,select{font:inherit;color:inherit;accent-color:var(--a);min-width:0}button,select,input:not([type=range],[type=checkbox],[type=file]),textarea{background:#272931;border:1px solid #ffffff1e;border-radius:10px;padding:10px 12px}
+button{font-weight:600;cursor:pointer}button:hover,select:hover{border-color:var(--a)}button:active{transform:translateY(1px)}button:disabled{opacity:.42;cursor:default}
+.primary,button[aria-pressed=true]{background:var(--a);color:#111319}input,textarea,select{width:100%}input[type=checkbox]{width:auto}input[type=color]{height:47px}input[type=range]{margin:12px 0 0}label{font-size:14px;display:block}label>input:not([type=checkbox]),label>select{margin-top:7px}output{color:var(--a);float:right}
+.row>*{flex:1}canvas,svg{max-width:100%;height:auto;display:block}textarea{resize:vertical;min-height:95px;font:14px/1.55 monospace}#msg{overflow-wrap:anywhere}input[type=file]{font-size:13px}::file-selector-button{background:#373945;border:0;border-radius:7px;padding:10px;color:white;cursor:pointer;margin-right:10px}
+@media(max-width:760px){article{grid-template-columns:1fr}section{min-height:0;padding:14px}header{height:64px}h1{margin:22px 0}aside{padding:16px}footer{align-items:flex-start}}
+canvas{max-height:65vh;object-fit:contain;border-radius:4px}
+</style>
+<main><header><strong><em></em>Framecast Studio</strong><a href="https://github.com/zaxgt/framecast-studio">Source ↗</a></header>
+<h1>Give your screenshots a backdrop.</h1>
+<article><section><canvas id="art"></canvas></section><aside><input id="file" type="file" aria-label="Screenshot" accept="image/*">
+<label>Canvas<select id="shape"><option value="1.7777778">Wide · 16:9</option><option value="1">Square · 1:1</option><option value=".8">Portrait · 4:5</option><option value="0">Match image</option></select></label>
+<div class="row"><label>From<input type="color" value="#693bf2" id="a"></label><label>To<input type="color" value="#ffaf79" id="b"></label></div>
+<label>Padding <output id="out"></output><input type="range" min="2" max="36" id="pad" value="10"></label>
+<label>Corner radius<input type="range" max="90" value="32" id="radius"></label>
+<label><input id="bar" type="checkbox" checked> Window controls</label>
+<button id="export" class="primary">Save PNG ↓</button><small role="status" id="msg"></small></aside></article>
+<footer><span>Drop or paste a screenshot. Set the canvas ratio, change both colors and save the result locally.</span><a href="https://github.com/zaxgt">zaxgt ↗</a></footer></main>
+<script>
+'use strict'
+const $=id=>document.getElementById(id)
+const say=text=>$('msg').textContent=text
+function save(blob,ext){
+ const a=document.createElement('a')
+ a.href=URL.createObjectURL(blob);a.download='framecast-studio.'+ext;a.click()
+ setTimeout(()=>URL.revokeObjectURL(a.href),30000)
+}
+function png(canvas){canvas.toBlob(blob=>blob?save(blob,'png'):say('Export failed. Try a smaller image.'))}
+
+const art=$('art'),g=art.getContext('2d')
+let source=document.createElement('canvas')
+source.width=1440;source.height=790
+const d=source.getContext('2d')
+d.fillStyle='#10101d';d.fillRect(0,0,1440,790)
+for(let i=0;i<80;i++){
+ d.strokeStyle='hsl('+(165+i*1.6)+' 95% 77% / .65)'
+ d.beginPath();d.ellipse(1110,407,440-i*3,135+i,i*.025,0,7);d.stroke()
+}
+d.fillStyle='white';d.font='bold 110px Arial';d.fillText('After dark.',85,430)
+d.font='26px monospace';d.fillText('STUDIO   /   VOL. 01',93,285)
+function draw(){
+ const ratio=+$('shape').value||source.width/source.height
+ const w=art.width=Math.max(1,Math.round(2200*Math.min(1,ratio)))
+ const h=art.height=Math.max(1,Math.round(2200*Math.min(1,1/ratio)))
+ const grad=g.createLinearGradient(0,0,w,h)
+ grad.addColorStop(0,$('a').value);grad.addColorStop(1,$('b').value)
+ g.fillStyle=grad;g.fillRect(0,0,w,h)
+ const pad=+$('pad').value/100
+ $('out').textContent=Math.round(pad*100)+'%'
+ const bar=$('bar').checked?Math.min(w,h)*.053:0
+ const scale=Math.min(w*(1-pad*2)/source.width,(h*(1-pad*2)-bar)/source.height)
+ const sw=scale*source.width,sh=scale*source.height,x=(w-sw)/2,y=(h-sh-bar)/2
+ g.beginPath();g.roundRect(x,y,sw,sh+bar,+$('radius').value)
+ g.shadowColor='#08041e88';g.shadowBlur=80;g.shadowOffsetY=42
+ g.fillStyle='#23212a';g.fill();g.shadowColor='transparent';g.clip()
+ g.drawImage(source,x,y+bar,sw,sh)
+ if(bar) ['#ff6861','#ffbc47','#39d890'].forEach((col,i)=>{
+  g.fillStyle=col;g.beginPath();g.arc(x+bar*(.58+i*.44),y+bar/2,bar*.13,0,7);g.fill()
+ })
+ say(w+' × '+h+' px · PNG')
+}
+function openImage(file){
+ if(!file)return
+ const url=URL.createObjectURL(file),im=new Image()
+ im.onload=()=>{URL.revokeObjectURL(url);source=im;draw()}
+ im.onerror=()=>{URL.revokeObjectURL(url);say('Cannot read that image. Try JPEG, WebP or PNG.')}
+ im.src=url
+}
+$('file').onchange=e=>openImage(e.target.files[0])
+window.ondragover=e=>e.preventDefault()
+window.ondrop=e=>{e.preventDefault();openImage(e.dataTransfer.files[0])}
+window.onpaste=e=>openImage(e.clipboardData.files[0])
+document.querySelector('aside').oninput=draw
+$('export').onclick=()=>png(art)
+draw()
+</script></html>
